@@ -70,8 +70,6 @@ This is a defensive lab. Anomaly scores are review signals. Remediation simulati
 
 Start with the [architecture and source map](docs/architecture.md) to trace a request. See the [development guide](docs/development.md) for local tests and the [evaluation notes](docs/evaluation.md) for limitations.
 
-## Sole project contributor
-
-**[Varshith Reddy](https://github.com/Varshx183)** · [Contributor record](CONTRIBUTORS.md)
+**[Varshith Reddy](https://github.com/Varshx183)**
 
 TriageLoom integrates third-party software and public intelligence sources. See [sources and implementation references](docs/architecture.md#sources-and-implementation-references) for attribution.
