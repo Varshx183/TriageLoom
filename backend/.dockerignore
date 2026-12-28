@@ -1,0 +1,6 @@
+*.db*
+__pycache__
+.env*
+.pytest_cache
+tests
+requirements-dev.txt

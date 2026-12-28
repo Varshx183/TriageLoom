@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <title>TriageLoom</title>
+  <rect x="1" y="1" width="46" height="46" rx="13" fill="#102935"/>
+  <g fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="#8fb5ff" d="M10 27 24 13l14 14M10 18l14 14 14-14"/>
+    <path stroke="#102935" stroke-width="9" d="m10 18 14 14m0-19 14 14"/>
+    <path stroke="#58efd0" d="M10 18 28 36M20 9l18 18"/>
+  </g>
+</svg>

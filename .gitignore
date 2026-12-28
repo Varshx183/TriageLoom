@@ -1,0 +1,45 @@
+# Credentials and local evidence
+.env
+.env.*
+!.env.example
+.local/
+*.pem
+*.key
+*.pfx
+*.p12
+*.jsonl
+*.ndjson
+*.evtx
+*.pcap*
+*.db*
+*.sqlite*
+*.dump
+*.log
+*.zip
+*.tar*
+*.png
+!docs/images/overview.png
+/TriageLoom-*.md
+
+# Python and task workers
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage*
+celerybeat*
+
+# Next.js and browser tests
+node_modules/
+.next/
+*.tsbuildinfo
+frontend/next-env.d.ts
+test-results/
+playwright-report/
+
+# Local editor state
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,127 @@
+name: triageloom
+x-service: &service
+  build: backend
+  restart: unless-stopped
+  stop_grace_period: 11m
+  environment: &env
+    DATABASE_URL: postgresql+psycopg://triageloom:${DB_PASS}@db/postgres
+    REDIS_URL: redis://redis:6379/0
+  depends_on:
+    init: {condition: service_completed_successfully}
+    redis: {condition: service_started}
+services:
+  model-pull:
+    profiles: [bootstrap]
+    image: ollama/ollama:0.13.5
+    volumes: [models:/root/.ollama]
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        ollama serve >/tmp/server.log 2>&1 &
+        sleep 2
+        ollama show qwen3:4b >/dev/null 2>&1 || ollama pull qwen3:4b
+  ollama:
+    profiles: [llm]
+    image: ollama/ollama:0.13.5
+    restart: unless-stopped
+    gpus: all
+    volumes: [models:/root/.ollama]
+    networks: [inference]
+    environment:
+      OLLAMA_NO_CLOUD: "1"
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_QUEUE: "4"
+    healthcheck:
+      test: ["CMD","ollama","show","qwen3:4b"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+  db:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${OWNER_PASS}
+      APP_PASSWORD: ${DB_PASS}
+    volumes:
+      - data:/var/lib/postgresql/data
+      - ./infra/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U postgres -h localhost"]
+      interval: 3s
+      retries: 30
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes: [queue:/data]
+  init:
+    build: backend
+    environment:
+      <<: *env
+      OWNER_URL: postgresql+psycopg://postgres:${OWNER_PASS}@db/postgres
+    command: sh -c 'alembic upgrade head && python seed.py'
+    depends_on:
+      db: {condition: service_healthy}
+  api:
+    <<: *service
+    networks: [default,inference]
+    environment:
+      <<: *env
+      ADMIN_KEY: ${ADMIN_KEY}
+      VIEW_KEY: ${VIEW_KEY}
+      ANALYST_KEY: ${ANALYST_KEY}
+      MODEL_KEY: ${MODEL_KEY:-}
+      MODEL_PROVIDER: ${MODEL_PROVIDER:-offline}
+      MODEL_NAME: ${MODEL_NAME:-}
+      WAZUH_LIVE: ${WAZUH_LIVE:-0}
+    ports: ["127.0.0.1:8000:8000"]
+  worker:
+    <<: *service
+    networks: [default,inference]
+    environment:
+      <<: *env
+      MODEL_PROVIDER: ${MODEL_PROVIDER:-offline}
+      WAZUH_LIVE: ${WAZUH_LIVE:-0}
+    command: celery -A workers worker -c 2
+  wazuh-reader:
+    <<: *service
+    stop_signal: SIGINT
+    stop_grace_period: 15s
+    profiles: [wazuh]
+    group_add: ["${WAZUH_LOG_GID:-999}"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+    environment:
+      <<: *env
+      WAZUH_LIVE: "1"
+      MODEL_PROVIDER: ${MODEL_PROVIDER:-offline}
+      PYTHONDONTWRITEBYTECODE: "1"
+    command: python -u wazuh_stream.py
+    volumes:
+      - type: volume
+        source: wazuh_logs
+        target: /alerts
+        read_only: true
+        volume:
+          nocopy: true
+          subpath: alerts
+  beat:
+    <<: *service
+    command: celery -A workers beat -s /tmp/schedule
+  web:
+    build: frontend
+    restart: unless-stopped
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [api]
+volumes:
+  wazuh_logs:
+    external: true
+    name: ${WAZUH_LOG_VOLUME:-docker_wazuh_logs}
+  data:
+  queue:
+  models:
+networks:
+  inference:
+    internal: true
